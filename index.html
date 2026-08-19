@@ -1,0 +1,1069 @@
+<!-- 本工作台通过 WorkBuddy 本地方案搭建（当前 library 云端能力不可用，已切换为单文件 HTML + localStorage 兜底方案）。数据存于浏览器本地，支持 JSON 导出/导入备份与跨设备迁移。 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0f1419" />
+<title>儒轩工作台</title>
+<style>
+  :root{
+    --bg:#0f1419; --bg2:#141b24; --card:#1a212b; --card2:#202a36;
+    --border:#2a3340; --text:#e6edf3; --muted:#8b98a5; --muted2:#5f6b78;
+    --accent:#38bdf8; --accent2:#2dd4bf; --accent-soft:rgba(56,189,248,.14);
+    --red:#f87171; --red-soft:rgba(248,113,113,.14);
+    --green:#34d399; --green-soft:rgba(52,211,153,.14);
+    --amber:#fbbf24;
+    --r:14px; --shadow:0 6px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text); font-size:15px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit; cursor:pointer;}
+  input,select,textarea{font-family:inherit;}
+  .svg-ic{width:20px;height:20px;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .svg-fill{fill:currentColor;stroke:none;}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:10px;
+    padding:10px 16px; background:rgba(15,20,25,.92); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex; align-items:center; gap:8px; font-weight:700; font-size:16px; letter-spacing:.5px;}
+  .brand .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;color:#06121a;}
+  .brand .logo svg{width:18px;height:18px;}
+  .spacer{flex:1;}
+  .sync-badge{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--border);padding:5px 10px;border-radius:20px;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent2);box-shadow:0 0 0 3px rgba(45,212,191,.18);}
+  .top-btn{min-width:40px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);display:inline-flex;align-items:center;gap:6px;font-size:13px;}
+  .top-btn:active{transform:scale(.96);}
+  .top-btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121a;border:none;font-weight:600;}
+  .icon-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);display:inline-flex;align-items:center;justify-content:center;}
+  .icon-btn:active{transform:scale(.94);}
+
+  /* ---------- layout ---------- */
+  .layout{display:flex; min-height:calc(100vh - 61px);}
+  .sidebar{
+    width:210px; flex-shrink:0; border-right:1px solid var(--border);
+    padding:14px 10px; background:var(--bg2); display:flex; flex-direction:column; gap:4px;
+  }
+  .nav-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:11px;color:var(--muted);font-size:14px;font-weight:500;border:1px solid transparent;background:transparent;text-align:left;width:100%;}
+  .nav-item svg{width:20px;height:20px;}
+  .nav-item:hover{background:var(--card);color:var(--text);}
+  .nav-item.active{background:var(--accent-soft);color:var(--accent);border-color:rgba(56,189,248,.3);}
+  .nav-item .count{margin-left:auto;font-size:12px;background:var(--card2);color:var(--muted);padding:1px 8px;border-radius:10px;}
+  .nav-foot{margin-top:auto;font-size:11px;color:var(--muted2);padding:8px 6px;line-height:1.6;}
+
+  .main{flex:1; min-width:0; padding:18px; max-width:1100px; margin:0 auto; width:100%;}
+  .view{display:none;}
+  .view.active{display:block; animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .section-title{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:0 0 12px;}
+  .muted{color:var(--muted);}
+  .row{display:flex;gap:12px;flex-wrap:wrap;}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);}
+  .grid{display:grid;gap:14px;}
+  .stats-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));}
+  .stat{padding:16px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);}
+  .stat .label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  .stat .val{font-size:26px;font-weight:700;margin-top:8px;letter-spacing:.5px;}
+  .stat .sub{font-size:12px;color:var(--muted2);margin-top:4px;}
+  .val.red{color:var(--red);} .val.green{color:var(--green);} .val.accent{color:var(--accent);}
+
+  /* today */
+  .today-wrap{margin-bottom:22px;}
+  .today-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:15px;font-weight:700;}
+  .today-head .pulse{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft);animation:pulse 1.8s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 var(--accent-soft);}70%{box-shadow:0 0 0 8px rgba(56,189,248,0);}100%{box-shadow:0 0 0 0 rgba(56,189,248,0);}}
+  .today-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--border);margin-bottom:10px;}
+  .today-item.overdue{border-color:rgba(248,113,113,.5);background:var(--red-soft);}
+  .ti-tag{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;flex-shrink:0;}
+  .ti-tag.over{background:var(--red);color:#2a0d0d;}
+  .ti-tag.today{background:var(--amber);color:#2a1d00;}
+  .ti-tag.soon{background:var(--accent-soft);color:var(--accent);}
+  .ti-main{flex:1;min-width:0;}
+  .ti-main .t1{font-weight:600;font-size:14px;}
+  .ti-main .t2{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ti-amt{font-weight:700;font-size:15px;white-space:nowrap;}
+  .ti-btn{flex-shrink:0;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;}
+  .ti-btn.done{background:var(--green-soft);color:var(--green);border-color:rgba(52,211,153,.4);}
+  .empty{text-align:center;color:var(--muted2);padding:28px 10px;font-size:14px;}
+  .empty svg{width:46px;height:46px;opacity:.4;margin-bottom:8px;}
+
+  /* buttons */
+  .btn{height:44px;padding:0 18px;border-radius:11px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121a;border:none;}
+  .btn.ghost{background:transparent;}
+  .btn.danger{background:var(--red-soft);color:var(--red);border-color:rgba(248,113,113,.4);}
+  .btn.sm{height:38px;padding:0 13px;font-size:13px;}
+  .btn.block{width:100%;}
+  .fab{display:none;}
+
+  /* ---------- calendar ---------- */
+  .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+  .cal-head .title{font-size:17px;font-weight:700;margin-right:auto;}
+  .seg{display:inline-flex;background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .seg button{border:none;background:transparent;color:var(--muted);padding:8px 14px;font-size:13px;font-weight:600;}
+  .seg button.active{background:var(--accent-soft);color:var(--accent);}
+  .nav-arrow{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);display:inline-flex;align-items:center;justify-content:center;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+  .cal-grid.week{grid-template-columns:repeat(7,1fr);}
+  .cal-grid.day{grid-template-columns:1fr;}
+  .cal-dow{text-align:center;font-size:12px;color:var(--muted2);padding:4px 0;font-weight:600;}
+  .settle-band{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(56,189,248,.12),rgba(45,212,191,.12));border:1px solid rgba(56,189,248,.3);border-radius:14px;padding:14px 16px;margin-bottom:16px;}
+  .settle-band .lab{font-size:13px;color:var(--muted);}
+  .settle-band .big{font-size:26px;font-weight:800;color:var(--accent);letter-spacing:.5px;line-height:1.2;margin-top:2px;}
+  .settle-band .sub{font-size:12px;color:var(--muted);}
+  .cal-cell{min-height:60px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:5px 5px;display:flex;flex-direction:column;gap:2px;overflow:hidden;cursor:pointer;transition:border-color .15s;}
+  .cal-cell:hover{border-color:var(--accent);}
+  .cal-cell.out{opacity:.4;}
+  .cal-cell.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
+  .cal-cell .dnum{font-size:12px;font-weight:700;color:var(--text);line-height:1.1;}
+  .cal-cell .dnum.dim{color:var(--muted2);}
+  .chip{font-size:10px;line-height:1.15;padding:2px 4px;border-radius:5px;background:var(--card2);border-left:3px solid var(--accent);overflow:hidden;display:flex;flex-direction:column;gap:1px;}
+  .chip .cl{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chip .ct{color:var(--accent2);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chip.more{background:transparent;border:none;color:var(--muted2);text-align:center;display:block;}
+  .day-detail-list{display:flex;flex-direction:column;gap:10px;}
+
+  /* list items */
+  .list{display:flex;flex-direction:column;gap:10px;}
+  .li{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:12px;background:var(--card);border:1px solid var(--border);}
+  .li .av{width:42px;height:42px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;}
+  .li .body{flex:1;min-width:0;}
+  .li .l1{font-weight:600;font-size:14px;}
+  .li .l2{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .li .amt{text-align:right;font-weight:700;white-space:nowrap;}
+  .li .amt .small{font-size:11px;color:var(--muted);font-weight:500;display:block;}
+  .li .acts{display:flex;gap:6px;flex-shrink:0;}
+  .mini{width:38px;height:38px;border-radius:9px;border:1px solid var(--border);background:var(--card2);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;}
+  .mini.danger{color:var(--red);}
+  .mini:active{transform:scale(.92);}
+  .cli-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 14px;border-radius:12px;background:var(--card);border:1px solid var(--border);text-align:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+  .cli-item .cli-av{width:50px;height:50px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;flex-shrink:0;}
+  .cli-item .cli-name{font-weight:600;font-size:15px;}
+  .cli-item .cli-acts{display:none;gap:8px;margin-top:4px;}
+  .cli-item.show-acts .cli-acts{display:flex;}
+  .cli-item .cli-acts .btn{height:36px;padding:0 16px;}
+
+  /* gallery */
+  .gal-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));}
+  .gal-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+  .gal-card .ph{aspect-ratio:4/3;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--muted2);position:relative;}
+  .gal-card .ph img{width:100%;height:100%;object-fit:cover;display:block;}
+  .gal-card .meta{padding:10px 12px;}
+  .gal-card .cat{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;background:var(--accent-soft);color:var(--accent);font-weight:600;margin-bottom:6px;}
+  .gal-card .note{font-size:12px;color:var(--muted);}
+
+  /* ---------- modal ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(4,8,12,.7);backdrop-filter:blur(3px);z-index:50;display:none;align-items:flex-end;justify-content:center;}
+  .overlay.show{display:flex;}
+  .modal{background:var(--bg2);border:1px solid var(--border);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:slideUp .28s ease;}
+  @keyframes slideUp{from{transform:translateY(40px);opacity:.6;}to{transform:none;opacity:1;}}
+  .modal h3{margin:2px 0 16px;font-size:18px;display:flex;align-items:center;gap:8px;}
+  .modal .close{margin-left:auto;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted);}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  .field input,.field select,.field textarea{width:100%;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 13px;font-size:16px;}
+  .field textarea{resize:vertical;min-height:64px;}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--accent);}
+  .field .hint{font-size:11px;color:var(--muted2);margin-top:4px;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .day-row{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;}
+  .day-row .dh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:10px;}
+  .day-row .dh .badge{font-size:11px;color:var(--muted);font-weight:500;}
+  .reim-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px;}
+  .reim-grid .rf label{font-size:12px;margin-bottom:3px;}
+  .reim-grid .rf input{padding:9px 10px;font-size:15px;}
+  .day-total{font-size:12px;color:var(--muted);margin-top:8px;text-align:right;}
+  .day-total b{color:var(--red);}
+  .add-day-note{font-size:12px;color:var(--accent);margin:4px 0 12px;}
+
+  /* confirm */
+  .confirm .modal{max-width:380px;border-radius:18px;animation:pop .2s ease;}
+  @keyframes pop{from{transform:scale(.94);opacity:.5;}to{transform:none;opacity:1;}}
+  .confirm p{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 18px;}
+
+  /* settings drawer */
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:300px;max-width:86vw;background:var(--bg2);border-left:1px solid var(--border);z-index:60;transform:translateX(100%);transition:transform .25s ease;padding:18px;overflow-y:auto;}
+  .drawer.show{transform:none;box-shadow:-10px 0 40px rgba(0,0,0,.4);}
+  .drawer h3{margin:0 0 16px;display:flex;align-items:center;gap:8px;}
+  .set-row{padding:12px 0;border-bottom:1px solid var(--border);}
+  .set-row .k{font-size:13px;color:var(--muted);}
+  .set-row .v{font-size:14px;font-weight:600;margin-top:2px;word-break:break-all;}
+
+  /* toast */
+  .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--card2);border:1px solid var(--border);color:var(--text);padding:11px 18px;border-radius:12px;font-size:14px;z-index:80;opacity:0;transition:.25s;pointer-events:none;box-shadow:var(--shadow);}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* bottom tabs (mobile) */
+  .bottomtabs{display:none;position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(15,20,25,.96);backdrop-filter:blur(10px);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;}
+  .btab{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--muted2);font-size:10px;padding:5px 4px;min-width:56px;}
+  .btab svg{width:22px;height:22px;}
+  .btab.active{color:var(--accent);}
+  .btab .cnt{position:relative;}
+  .btab .cnt::after{content:attr(data-cnt);position:absolute;top:-6px;right:-10px;font-size:9px;background:var(--accent);color:#06121a;border-radius:10px;padding:0 4px;display:none;}
+  .btab .cnt.has::after{display:block;}
+
+  /* responsive */
+  @media (max-width:860px){
+    .sidebar{display:none;}
+    .main{padding:14px 14px 84px;}
+    .bottomtabs{display:flex;}
+    .fab{display:inline-flex;position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:35;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121a;border:none;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(56,189,248,.4);}
+    .stat .val{font-size:22px;}
+    .two{grid-template-columns:1fr;}
+    .topbar .sync-badge .txt{display:none;}
+    .cal-grid{gap:4px;}
+    .cal-dow{font-size:11px;padding:2px 0;}
+    .cal-cell{min-height:50px;padding:4px 3px;border-radius:8px;gap:1px;}
+    .cal-cell .dnum{font-size:11px;}
+    .chip{font-size:9px;padding:1px 3px;border-radius:4px;}
+    .chip .ct{font-size:9px;}
+  }
+  @media (min-width:861px){
+    .overlay{align-items:center;}
+    .modal{border-radius:18px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" class="svg-fill"><path d="M9 3h6l1.5 2H20a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3.5L9 3zm3 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></span>儒轩工作台</div>
+  <div class="spacer"></div>
+  <div class="sync-badge" title="当前为本地存储模式，数据保存在本浏览器"><span class="dot"></span><span class="txt">本地模式</span></div>
+  <button class="top-btn" id="btnExport" title="导出 JSON 备份"><svg viewBox="0 0 24 24" class="svg-ic"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span class="txt">备份</span></button>
+  <button class="icon-btn" id="btnSettings" title="设置"><svg viewBox="0 0 24 24" class="svg-ic"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.4 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.5 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.5 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.5-2-1.5a7 7 0 0 0 .1-1z"/></svg></button>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <button class="nav-item active" data-view="dashboard"><svg viewBox="0 0 24 24" class="svg-ic"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>数据首页</button>
+    <button class="nav-item" data-view="schedule"><svg viewBox="0 0 24 24" class="svg-ic"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>档期管理<span class="count" id="navSch">0</span></button>
+    <button class="nav-item" data-view="clients"><svg viewBox="0 0 24 24" class="svg-ic"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 6.5a3 3 0 0 1 0 5.8M17.5 20a5.5 5.5 0 0 0-3-4.9"/></svg>客户档案</button>
+    <button class="nav-item" data-view="stats"><svg viewBox="0 0 24 24" class="svg-ic"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>月度统计</button>
+    <div class="nav-foot">本地数据存储<br/>建议定期导出备份<br/>删除档期将联动清除其全部收入与报销</div>
+  </aside>
+
+  <main class="main">
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="today-wrap">
+        <div class="today-head"><span class="pulse"></span>今天要处理</div>
+        <div id="todayList"></div>
+      </div>
+
+      <p class="section-title">本月概览</p>
+      <div class="grid stats-grid" id="dashStats"></div>
+
+      <p class="section-title" style="margin-top:22px;">近期待拍摄档期</p>
+      <div class="list" id="dashUpcoming"></div>
+    </section>
+
+    <!-- SCHEDULE -->
+    <section class="view" id="view-schedule">
+      <div class="settle-band" id="schSettle"></div>
+      <div class="cal-head">
+        <button class="nav-arrow" id="calPrev"><svg viewBox="0 0 24 24" class="svg-ic"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="title" id="calTitle">—</div>
+        <button class="nav-arrow" id="calNext"><svg viewBox="0 0 24 24" class="svg-ic"><path d="M9 18l6-6-6-6"/></svg></button>
+        <div class="seg" id="calSeg">
+          <button data-mode="month" class="active">月</button>
+          <button data-mode="week">周</button>
+          <button data-mode="day">日</button>
+        </div>
+        <button class="btn primary sm" id="btnNewSch" style="margin-left:6px;"><svg viewBox="0 0 24 24" class="svg-ic" style="width:16px;height:16px;"><path d="M12 5v14M5 12h14"/></svg>新建档期</button>
+      </div>
+      <div id="calView"></div>
+    </section>
+
+    <!-- CLIENTS -->
+    <section class="view" id="view-clients">
+      <div style="display:flex;align-items:center;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:18px;">客户档案</h2>
+        <div class="spacer" style="flex:1;"></div>
+        <button class="btn primary sm" id="btnNewCli"><svg viewBox="0 0 24 24" class="svg-ic" style="width:16px;height:16px;"><path d="M12 5v14M5 12h14"/></svg>新增客户</button>
+      </div>
+      <div class="list" id="cliList"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="view" id="view-stats">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+        <h2 style="margin:0;font-size:18px;">月度费用统计</h2>
+        <input type="month" id="statMonth" style="background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 12px;font-size:14px;" />
+        <button class="btn sm primary" id="btnBossXls">导出月拍摄单(Excel)</button>
+        <button class="btn sm" id="btnCsv" style="margin-left:auto;">导出对账 CSV</button>
+      </div>
+      <div class="grid stats-grid" id="statCards"></div>
+
+      <p class="section-title" style="margin-top:22px;">明细（按拍摄日）</p>
+      <div class="list" id="statDetails"></div>
+    </section>
+  </main>
+</div>
+
+<button class="fab" id="fab"><svg viewBox="0 0 24 24" class="svg-ic" style="width:26px;height:26px;stroke-width:2.4;"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<div class="bottomtabs" id="bottomtabs">
+  <button class="btab active" data-view="dashboard"><span class="cnt" id="btDash"><svg viewBox="0 0 24 24" class="svg-ic"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></span>首页</button>
+  <button class="btab" data-view="schedule"><span class="cnt has" id="btSch" data-cnt="0"><svg viewBox="0 0 24 24" class="svg-ic"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span>档期</button>
+  <button class="btab" data-view="clients"><span class="cnt"><svg viewBox="0 0 24 24" class="svg-ic"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 6.5a3 3 0 0 1 0 5.8M17.5 20a5.5 5.5 0 0 0-3-4.9"/></svg></span>客户</button>
+  <button class="btab" data-view="stats"><span class="cnt"><svg viewBox="0 0 24 24" class="svg-ic"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>统计</button>
+</div>
+
+<!-- generic modal -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<!-- confirm modal -->
+<div class="overlay confirm" id="confirmOverlay">
+  <div class="modal" id="confirmModal"></div>
+</div>
+
+<!-- settings drawer -->
+<div class="drawer" id="drawer">
+  <h3><svg viewBox="0 0 24 24" class="svg-ic" style="width:20px;height:20px;"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.4 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.5 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.5 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.5-2-1.5a7 7 0 0 0 .1-1z"/></svg>设置与数据</h3>
+  <div class="set-row">
+    <div class="k">同步状态</div>
+    <div class="v" id="syncStatus" style="color:var(--accent2);">本地存储模式</div>
+  </div>
+  <div class="set-row" id="cloudBox"></div>
+  <div class="set-row">
+    <div class="k">数据备份（迁移/换设备请用此）</div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="btn sm" id="setExport" style="flex:1;">导出 JSON</button>
+      <button class="btn sm ghost" id="setImport" style="flex:1;">导入恢复</button>
+    </div>
+  </div>
+  <div class="set-row">
+    <div class="k">清空示例数据</div>
+    <div style="margin-top:8px;"><button class="btn sm danger block" id="setClearSeed">清空示例数据</button></div>
+  </div>
+  <div class="set-row">
+    <div class="k">清空全部数据（不可恢复）</div>
+    <div style="margin-top:8px;"><button class="btn sm danger block" id="setWipe">清空全部</button></div>
+  </div>
+  <div class="set-row">
+    <div class="k">使用说明</div>
+    <div class="v" style="font-weight:400;font-size:12px;color:var(--muted);line-height:1.7;margin-top:6px;">
+      · 数据保存在本浏览器，换设备请用「导出 JSON」备份后到新设备「导入恢复」。<br/>
+      · 删除档期会联动清除该档期全部收入与报销。<br/>
+      · 连续多日档期可每日单独设置价格与报销。
+    </div>
+  </div>
+  <button class="btn ghost block" id="drawerClose" style="margin-top:14px;">关闭</button>
+</div>
+
+<input type="file" id="fileInput" accept="application/json,.json" style="display:none;" />
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ storage ============ */
+const LS = { clients:'wb_pwm_clients', schedules:'wb_pwm_schedules', seeded:'wb_pwm_seeded' };
+function load(k,def){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):def; }catch(e){ return def; } }
+function save(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+
+let data = {
+  clients: load(LS.clients, []),
+  schedules: load(LS.schedules, [])
+};
+function persist(){ save(LS.clients,data.clients); save(LS.schedules,data.schedules);
+  const sess=cloudSess();
+  if(sess){ cloudPush().then(ok=>{ if(ok) setSync('已同步 · 云端','var(--accent2)'); }).catch(e=>setSync('同步失败：'+(e.message||'').slice(0,30),'var(--red)')); }
+}
+
+/* ============ cloud sync (Supabase) ============ */
+const LSC={cfg:'wb_pwm_cfg',sess:'wb_pwm_sess'};
+function cloudCfg(){ return load(LSC.cfg,null); }
+function cloudSess(){ return load(LSC.sess,null); }
+function setSync(txt,color){ const el=$('#syncStatus'); if(el){ el.textContent=txt; if(color) el.style.color=color; } }
+async function supa(path,opts={}){
+  const cfg=cloudCfg(); if(!cfg||!cfg.url||!cfg.anon) throw new Error('未配置 Supabase');
+  const sess=cloudSess();
+  const headers=Object.assign({},opts.headers||{},{'apikey':cfg.anon,'Content-Type':'application/json'});
+  if(sess&&sess.access_token) headers['Authorization']='Bearer '+sess.access_token;
+  const res=await fetch(cfg.url.replace(/\/$/,'')+path, Object.assign({},opts,{headers}));
+  if(!res.ok){ let msg=''; try{const j=await res.json(); msg=j.message||j.error||JSON.stringify(j);}catch(e){} throw new Error(msg||('HTTP '+res.status)); }
+  const ct=res.headers.get('content-type')||''; return ct.indexOf('application/json')>=0? await res.json():null;
+}
+async function cloudLogin(email,password){
+  const r=await supa('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
+  save(LSC.sess,{access_token:r.access_token,refresh_token:r.refresh_token,user:{email:r.user.email,id:r.user.id}}); return r;
+}
+async function cloudSignup(email,password){
+  const r=await supa('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password})});
+  if(r&&r.access_token){ save(LSC.sess,{access_token:r.access_token,refresh_token:r.refresh_token,user:{email:r.user.email,id:r.user.id}}); }
+  else { throw new Error('注册成功，请查收验证邮件后登录（或在 Supabase 关闭邮箱验证）'); }
+  return r;
+}
+async function cloudLogout(){ const sess=cloudSess(); if(sess&&sess.access_token){ try{ await supa('/auth/v1/signout',{method:'POST'}); }catch(e){} } localStorage.removeItem(LSC.sess); }
+function rowsForPush(uid){
+  const clients=data.clients.map(c=>({id:c.id,user_id:uid,name:c.name||'',phone:c.phone||'',need:c.need||'',created_at:new Date().toISOString()}));
+  const schedules=[],days=[];
+  data.schedules.forEach(s=>{ const c=clientById(s.clientId);
+    schedules.push({id:s.id,user_id:uid,client_id:s.clientId||'',client_name:c?c.name:'',start_date:s.startDate||'',end_date:s.endDate||'',settled:!!s.settled,theme:s.theme||'',content:s.content||'',location:s.location||'',created_at:new Date(s.createdAt||Date.now()).toISOString()});
+    (s.days||[]).forEach(d=>{ const r=d.reim||{}; days.push({id:s.id+'_'+d.date,user_id:uid,schedule_id:s.id,client_id:s.clientId||'',client_name:c?c.name:'',date:d.date,price:Number(d.price)||0,reim_transport:Number(r.transport)||0,reim_accommodation:Number(r.hotel)||0,note:d.note||'',deliverable:d.deliver||'',created_at:new Date().toISOString()}); });
+  });
+  return {clients,schedules,days};
+}
+async function cloudPush(){
+  const sess=cloudSess(); if(!sess) return false;
+  const uid=sess.user.id;
+  const {clients,schedules,days}=rowsForPush(uid);
+  const insertBatch=async(tbl,rows)=>{ for(let i=0;i<rows.length;i+=500){ const chunk=rows.slice(i,i+500); await supa('/rest/v1/'+tbl,{method:'POST',body:JSON.stringify(chunk),headers:{'Prefer':'return=minimal'}}); } };
+  for(const tbl of ['clients','schedules','schedule_days']){ try{ await supa('/rest/v1/'+tbl+'?user_id=eq.'+uid,{method:'DELETE'}); }catch(e){} }
+  await insertBatch('clients',clients);
+  await insertBatch('schedules',schedules);
+  await insertBatch('schedule_days',days);
+  return true;
+}
+async function cloudPull(){
+  const sess=cloudSess(); if(!sess) return false;
+  const uid=sess.user.id;
+  const [cs,ss,ds]=await Promise.all([
+    supa('/rest/v1/clients?user_id=eq.'+uid+'&select=*'),
+    supa('/rest/v1/schedules?user_id=eq.'+uid+'&select=*'),
+    supa('/rest/v1/schedule_days?user_id=eq.'+uid+'&select=*')
+  ]);
+  const clients=(cs||[]).map(r=>({id:r.id,name:r.name,phone:r.phone,need:r.need}));
+  const schedules=(ss||[]).map(r=>({id:r.id,clientId:r.client_id,startDate:r.start_date,endDate:r.end_date,settled:!!r.settled,theme:r.theme,content:r.content,location:r.location,createdAt:new Date(r.created_at).getTime(),days:[]}));
+  (ds||[]).forEach(r=>{ const s=schedules.find(x=>x.id===r.schedule_id); if(!s)return; s.days.push({date:r.date,price:Number(r.price)||0,reim:{transport:Number(r.reim_transport)||0,hotel:Number(r.reim_accommodation)||0},note:r.note||'',deliver:r.deliverable||''}); });
+  data.clients=clients; data.schedules=schedules;
+  return true;
+}
+
+/* ============ utils ============ */
+function $(s,r){return (r||document).querySelector(s);}
+function pad(n){return n<10?'0'+n:''+n;}
+function fmt(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parse(s){const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function todayStr(){return fmt(new Date());}
+function addDays(s,n){const d=parse(s);d.setDate(d.getDate()+n);return fmt(d);}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function money(n){n=Number(n)||0;return '¥'+n.toLocaleString('zh-CN',{maximumFractionDigits:2});}
+function clientName(id){const c=data.clients.find(c=>c.id===id);return c?c.name:'未绑定客户';}
+function clientById(id){return data.clients.find(c=>c.id===id);}
+function reimTotal(day){const r=day.reim||{};return (Number(r.transport)||0)+(Number(r.hotel)||0);}
+function dayIncome(day){return Number(day.price)||0;}
+function eachDay(start,end){const res=[];let d=parse(start);const e=parse(end);while(d<=e){res.push(fmt(d));d.setDate(d.getDate()+1);}return res;}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1900);}
+
+/* ============ seed ============ */
+function seed(){
+  if(localStorage.getItem(LS.seeded)) return;
+  const c1={id:uid(),name:'林女士',phone:'138 0000 1234',need:'婚纱写真 · 海边长裙'};
+  const c2={id:uid(),name:'陈先生',phone:'139 0000 5678',need:'商业产品拍摄 · 静物'};
+  const c3={id:uid(),name:'周小姐',phone:'137 0000 9012',need:'个人写真 · 复古风'};
+  data.clients=[c1,c2,c3];
+  const t=todayStr();
+  const ov=addDays(t,-9); // overdue unsettled
+  const mk=(clientId,start,end,days,theme,content,location,settled)=>({
+    id:uid(),clientId,startDate:start,endDate:end,settled:!!settled,createdAt:Date.now(),theme,content,location,
+    days:days.map(d=>({date:d.date,price:d.price,reim:d.reim||{},deliver:d.deliver||'',note:d.note||''}))
+  });
+  data.schedules=[
+    mk(c1.id, ov, ov, [{date:ov,price:2800,reim:{transport:60,hotel:200},note:'16:00 光线最佳'}], '海边婚纱写真','外景裙装 + 黄昏逆光','银沙滩'),
+    mk(c2.id, t, t, [{date:t,price:1500,reim:{transport:30,hotel:0},note:'客户公司会议室，带补光灯'}], '商业产品拍摄','静物棚拍 + 场景搭建','客户公司'),
+    mk(c3.id, addDays(t,3), addDays(t,5), [
+      {date:addDays(t,3),price:1200,reim:{transport:40,hotel:300},note:'第一天 外景公园'},
+      {date:addDays(t,4),price:1200,reim:{transport:40,hotel:300},note:'第二天 棚拍'},
+      {date:addDays(t,5),price:1000,reim:{transport:40,hotel:0},note:'第三天 内景收尾'}
+    ], '个人写真','复古风三套造型','市区内景'),
+    mk(c1.id, addDays(t,-14), addDays(t,-14), [{date:addDays(t,-14),price:3200,reim:{transport:80,hotel:0},note:'已交付成片'}], '海边婚纱写真','成片交付','银沙滩', true)
+  ];
+  persist();
+  localStorage.setItem(LS.seeded,'1');
+}
+
+/* ============ nav ============ */
+function switchView(v){
+  document.querySelectorAll('.nav-item,.btab').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='view-'+v));
+  state.view=v;
+  render();
+  window.scrollTo({top:0});
+}
+document.querySelectorAll('.nav-item,.btab').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
+$('#fab').addEventListener('click',()=>{ if(state.view==='schedule') openScheduleModal(); else if(state.view==='clients') openClientEdit(); else switchView('schedule'); });
+
+/* ============ state ============ */
+const state={view:'dashboard',calMode:'month',curDate:new Date(),statMonth:todayStr().slice(0,7)};
+
+/* ============ render dashboard ============ */
+function renderDashboard(){
+  const t=todayStr();
+  const tm=t.slice(0,7);
+  // today list
+  let items=[];
+  data.schedules.forEach(s=>{
+    const end=parse(s.endDate);
+    if(end < parse(t) && !s.settled){
+      items.push({type:'over',s});
+    }
+  });
+  // today shooting
+  data.schedules.forEach(s=>{
+    if(s.days.some(d=>d.date===t)) items.push({type:'today',s});
+  });
+  // soon (within 3 days)
+  data.schedules.forEach(s=>{
+    if(parse(s.startDate) > parse(t) && parse(s.startDate) <= parse(addDays(t,3)) && !items.some(i=>i.s.id===s.id)){
+      items.push({type:'soon',s});
+    }
+  });
+  const tl=$('#todayList');
+  if(!items.length){ tl.innerHTML='<div class="empty"><svg viewBox="0 0 24 24" class="svg-ic"><path d="M20 6L9 17l-5-5"/></svg><div>暂无待处理事项，档期清晰 ✦</div></div>'; }
+  else{
+    tl.innerHTML=items.map(it=>{
+      const s=it.s; const c=clientById(s.clientId);
+      let tag='', cls='';
+      if(it.type==='over'){tag='<span class="ti-tag over">逾期未对账</span>';cls='overdue';}
+      else if(it.type==='today'){tag='<span class="ti-tag today">今天拍摄</span>';}
+      else{tag='<span class="ti-tag soon">即将到期</span>';}
+      let amt=0; if(it.type==='today'){ s.days.filter(d=>d.date===t).forEach(d=>amt+=dayIncome(d)); }
+      else { s.days.forEach(d=>amt+=dayIncome(d)); }
+      const range = s.startDate===s.endDate? s.startDate : (s.startDate+' → '+s.endDate);
+      const btn = it.type==='over'
+        ? `<button class="ti-btn done" onclick="markSettled('${s.id}')">标记已对账</button>`
+        : `<button class="ti-btn" onclick="openScheduleModal('${s.id}')">查看</button>`;
+      return `<div class="today-item ${cls}">${tag}
+        <div class="ti-main"><div class="t1">${c?c.name:'未绑定'} · ${s.days.length>1?('连续'+s.days.length+'天'):'单日'}</div>
+        <div class="t2">${range}${c&&c.need?' · '+c.need:''}</div></div>
+        <div class="ti-amt">${money(amt)}</div>${btn}</div>`;
+    }).join('');
+  }
+
+  // stats
+  const st=monthStats(tm);
+  $('#dashStats').innerHTML=`
+    <div class="stat"><div class="label">当月应收（拍摄费）</div><div class="val accent">${money(st.income)}</div><div class="sub">老板应付拍摄费</div></div>
+    <div class="stat"><div class="label">当月垫付报销</div><div class="val red">${money(st.expense)}</div><div class="sub">交通 + 住宿，待老板还</div></div>
+    <div class="stat"><div class="label">本月需结账</div><div class="val" style="color:var(--amber);">${money(st.income+st.expense)}</div><div class="sub">应收 + 报销，给老板的单</div></div>
+    <div class="stat"><div class="label">本月拍摄档期数</div><div class="val">${st.bookings}</div><div class="sub">含连续多日档期</div></div>`;
+
+  // upcoming
+  const up=data.schedules.filter(s=>parse(s.startDate)>=parse(t)).sort((a,b)=>parse(a.startDate)-parse(b.startDate)).slice(0,5);
+  const ul=$('#dashUpcoming');
+  if(!up.length) ul.innerHTML='<div class="empty">本月暂无后续档期</div>';
+  else ul.innerHTML=up.map(s=>{
+    const c=clientById(s.clientId);
+    const range = s.startDate===s.endDate? s.startDate : (s.startDate+' → '+s.endDate);
+    let inc=0; s.days.forEach(d=>inc+=dayIncome(d));
+    return `<div class="li"><div class="av">${(c?c.name:'?').slice(0,1)}</div>
+      <div class="body"><div class="l1">${escapeHtml(scheduleLabel(s))}</div><div class="l2">${range}${s.days.length>1?' · '+s.days.length+'天':''}${c&&c.need?' · '+c.need:''}</div></div>
+      <div class="amt">${money(inc)}</div></div>`;
+  }).join('');
+}
+
+function markSettled(id){ const s=data.schedules.find(x=>x.id===id); if(s){s.settled=true;persist();render();toast('已标记对账');} }
+
+/* ============ month stats ============ */
+function monthStats(monthStr){
+  let income=0,expense=0,bookings=0; const details=[];
+  data.schedules.forEach(s=>{
+    const dm=s.days.filter(d=>d.date.startsWith(monthStr+'-'));
+    if(dm.length) bookings++;
+    dm.forEach(d=>{ const inc=dayIncome(d), rt=reimTotal(d); const r=d.reim||{}; const tt=Number(r.transport)||0, hh=Number(r.hotel)||0; income+=inc; expense+=rt;
+      details.push({client:clientName(s.clientId),date:d.date,price:inc,reimburse:rt,t:tt,h:hh,note:d.note}); });
+  });
+  return {income,expense,net:income-expense,bookings,details};
+}
+
+/* ============ calendar ============ */
+function renderCalendar(){
+  const mode=state.calMode; const cur=state.curDate;
+  const titleEl=$('#calTitle'); const view=$('#calView');
+  if(mode==='month'){
+    const y=cur.getFullYear(), m=cur.getMonth();
+    titleEl.textContent=y+'年'+(m+1)+'月';
+    const first=new Date(y,m,1); const startDow=(first.getDay()+6)%7; // Monday start
+    const gridStart=new Date(y,m,1-startDow);
+    let html='<div class="cal-grid">';
+    ['一','二','三','四','五','六','日'].forEach(d=>html+='<div class="cal-dow">'+d+'</div>');
+    for(let i=0;i<42;i++){
+      const d=new Date(gridStart); d.setDate(gridStart.getDate()+i);
+      const ds=fmt(d); const inMonth=d.getMonth()===m;
+      const isToday=ds===todayStr();
+      const schs=schedulesOnDate(ds);
+      let chips='';
+      schs.slice(0,2).forEach(s=>{ const ch=scheduleChip(s); chips+=`<div class="chip"><div class="cl">${escapeHtml(ch.loc||'—')}</div><div class="ct">${escapeHtml(ch.tag)}</div></div>`; });
+      if(schs.length>2) chips+='<div class="chip more">+'+(schs.length-2)+' 场</div>';
+      html+=`<div class="cal-cell ${inMonth?'':'out'} ${isToday?'today':''}" onclick="openDay('${ds}')">
+        <div class="dnum ${inMonth?'':'dim'}">${d.getDate()}</div>${chips}</div>`;
+    }
+    html+='</div>';
+    view.innerHTML=html;
+  } else if(mode==='week'){
+    const dow=(cur.getDay()+6)%7; const ws=new Date(cur); ws.setDate(cur.getDate()-dow);
+    const y=ws.getFullYear(),m=ws.getMonth();
+    titleEl.textContent=fmt(ws).slice(5)+' 当周';
+    let html='<div class="cal-grid week">';
+    ['一','二','三','四','五','六','日'].forEach(d=>html+='<div class="cal-dow">'+d+'</div>');
+    for(let i=0;i<7;i++){ const d=new Date(ws); d.setDate(ws.getDate()+i); const ds=fmt(d); const isToday=ds===todayStr();
+      const schs=schedulesOnDate(ds); let chips='';
+      schs.slice(0,3).forEach(s=>{const ch=scheduleChip(s);chips+=`<div class="chip"><div class="cl">${escapeHtml(ch.loc||'—')}</div><div class="ct">${escapeHtml(ch.tag)}</div></div>`;});
+      html+=`<div class="cal-cell ${isToday?'today':''}" onclick="openDay('${ds}')"><div class="dnum">${d.getDate()}</div>${chips}</div>`;
+    }
+    html+='</div>'; view.innerHTML=html;
+  } else { // day
+    const ds=fmt(cur); titleEl.textContent=ds.slice(5)+' 拍摄安排';
+    const schs=schedulesOnDate(ds);
+    let html='<div class="day-detail-list">';
+    if(!schs.length) html+='<div class="empty"><svg viewBox="0 0 24 24" class="svg-ic"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/></svg><div>'+ds.slice(5)+' 暂无拍摄档期</div></div>';
+    schs.forEach(s=>{ const day=s.days.find(x=>x.date===ds); const c=clientById(s.clientId); const rt=reimTotal(day);
+      const rows=[ s.theme?['拍摄主题',s.theme]:null, s.content?['拍摄内容',s.content]:null, s.location?['拍摄地点',s.location]:null, day.deliver?['交付内容',day.deliver]:null ].filter(Boolean);
+      html+=`<div class="card"><div style="display:flex;align-items:center;gap:10px;">
+        <div class="av" style="width:44px;height:44px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;">${(c?c.name:'?').slice(0,1)}</div>
+        <div style="flex:1;"><div style="font-weight:700;">${c?c.name:'未绑定客户'}</div><div class="muted" style="font-size:12px;">${c?c.phone+' · '+c.need:'—'}</div></div>
+        <div style="text-align:right;"><div style="font-weight:700;color:var(--accent2);">应收 ${money(dayIncome(day))}</div><div style="font-size:12px;color:var(--red);">报销 ${money(rt)}</div></div>
+      </div>
+      ${rows.length?'<div style="margin-top:10px;display:flex;flex-direction:column;gap:5px;">'+rows.map(rw=>'<div style="font-size:13px;"><span class="muted">'+rw[0]+'：</span>'+escapeHtml(rw[1])+'</div>').join('')+'</div>':''}
+      ${day.note?('<div class="muted" style="font-size:12px;margin-top:8px;">备注：'+escapeHtml(day.note)+'</div>'):''}
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn sm" onclick="openScheduleModal('${s.id}')">编辑档期</button>
+        <button class="btn sm danger" onclick="deleteSchedule('${s.id}')">删除档期</button>
+      </div></div>`;
+    });
+    html+='</div>'; view.innerHTML=html;
+  }
+}
+function schedulesOnDate(ds){ return data.schedules.filter(s=>ds>=s.startDate && ds<=s.endDate); }
+function contentTag(content){
+  const c=(content||'').trim();
+  const keys=['活动','采访','录像','摄像','直播','跟拍','婚拍','写真','商拍','纪录片','短视频','摄影'];
+  for(const k of keys){ if(c.indexOf(k)>=0) return k; }
+  return '摄影';
+}
+function scheduleChip(s){
+  return { loc:(s.location||'').trim(), tag:contentTag(s.content) };
+}
+function scheduleLabel(s){
+  const ch=scheduleChip(s);
+  return ch.loc? (ch.loc+' '+ch.tag) : ch.tag;
+}
+function openDay(ds){ state.curDate=parse(ds); state.calMode='day'; document.querySelectorAll('#calSeg button').forEach(b=>b.classList.toggle('active',b.dataset.mode==='day')); renderCalendar(); }
+
+$('#calPrev').onclick=()=>{ const c=state.curDate; if(state.calMode==='month')c.setMonth(c.getMonth()-1); else if(state.calMode==='week')c.setDate(c.getDate()-7); else c.setDate(c.getDate()-1); renderCalendar(); };
+$('#calNext').onclick=()=>{ const c=state.curDate; if(state.calMode==='month')c.setMonth(c.getMonth()+1); else if(state.calMode==='week')c.setDate(c.getDate()+7); else c.setDate(c.getDate()+1); renderCalendar(); };
+$('#calSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; state.calMode=b.dataset.mode; document.querySelectorAll('#calSeg button').forEach(x=>x.classList.toggle('active',x===b)); renderCalendar(); });
+
+/* ============ schedule modal ============ */
+function openScheduleModal(id){
+  const editing = id? data.schedules.find(s=>s.id===id):null;
+  const clientsOpt=data.clients.map(c=>`<option value="${c.id}" ${editing&&editing.clientId===c.id?'selected':''}>${c.name}（${c.phone}）</option>`).join('');
+  let startD,endD,days;
+  if(editing){ startD=editing.startDate; endD=editing.endDate; days=editing.days.map(d=>({...d,reim:{...d.reim},deliver:d.deliver||''})); }
+  else { startD=todayStr(); endD=todayStr(); days=null; }
+  const m=$('#modal');
+  m.innerHTML=`
+    <h3>📷 ${editing?'编辑档期':'新建档期'}<button class="close" onclick="closeModal()">✕</button></h3>
+    <div class="field"><label>关联客户</label>
+      <select id="fClient">${clientsOpt||'<option value="">（请先到「客户档案」添加客户）</option>'}</select>
+      <div class="hint">新建档期必须绑定客户，日历可直接查看所属客户信息</div>
+    </div>
+    <div class="two">
+      <div class="field" style="margin:0;"><label>开始日期</label><input type="date" id="fStart" value="${startD}"></div>
+      <div class="field" style="margin:0;"><label>结束日期</label><input type="date" id="fEnd" value="${endD}"></div>
+    </div>
+    <div class="field"><label>拍摄主题</label><input type="text" id="fTheme" value="${editing?escapeAttr(editing.theme||''):''}" placeholder="如：海边婚纱写真"></div>
+    <div class="field"><label>拍摄内容</label><textarea id="fContent" placeholder="如：外景裙装 + 黄昏逆光 + 夜景街拍">${editing?escapeHtml(editing.content||''):''}</textarea></div>
+    <div class="field"><label>拍摄地点</label><input type="text" id="fLocation" value="${editing?escapeAttr(editing.location||''):''}" placeholder="如：银沙滩 / 客户公司"></div>
+    <div class="add-day-note" id="dayNote"></div>
+    <div id="dayRows"></div>
+    <div style="display:flex;gap:10px;margin-top:6px;">
+      <button class="btn ghost" onclick="closeModal()">取消</button>
+      <button class="btn primary" style="flex:1;" id="saveSch">${editing?'保存修改':'创建档期'}</button>
+    </div>`;
+  $('#overlay').classList.add('show');
+  const rebuild=()=>{
+    startD=$('#fStart').value; endD=$('#fEnd').value;
+    if(!startD)startD=todayStr(); if(!endD||endD<startD)endD=startD;
+    const ds=eachDay(startD,endD);
+    $('#dayNote').textContent = ds.length>1? ('连续 '+ds.length+' 天 · 可每日单独设置价格、报销与交付内容') : '单日档期';
+    if(!days) days=ds.map(d=>({date:d,price:0,reim:{transport:0,hotel:0},deliver:'',note:''}));
+    else {
+      const map={}; days.forEach(d=>map[d.date]=d);
+      days=ds.map(d=>map[d]||{date:d,price:0,reim:{transport:0,hotel:0},deliver:'',note:''});
+    }
+    renderDayRows();
+  };
+  function renderDayRows(){
+    const box=$('#dayRows');
+    box.innerHTML=days.map((d,i)=>{
+      const r=d.reim||{}; const rt=(Number(r.transport)||0)+(Number(r.hotel)||0);
+      const badge = days.length>1? ('第 '+(i+1)+' 天'):'';
+      return `<div class="day-row">
+        <div class="dh">📅 ${d.date} ${badge?('<span class="badge">'+badge+'</span>'):''}</div>
+        <div class="two">
+          <div class="field" style="margin:0;"><label>当日应收价格</label><input type="number" min="0" step="0.01" value="${d.price||0}" data-i="${i}" class="dPrice" placeholder="0"></div>
+          <div class="field" style="margin:0;"><label>交付内容（链接）</label><input type="text" value="${escapeAttr(d.deliver||'')}" data-i="${i}" class="dDeliver" placeholder="成片网盘/云链接"></div>
+        </div>
+        <div class="reim-grid">
+          ${['transport|交通','hotel|住宿'].map(pair=>{const[k,lbl]=pair.split('|');return `<div class="rf"><label>${lbl}</label><input type="number" min="0" step="0.01" value="${r[k]||0}" data-i="${i}" data-k="${k}" class="dReim"></div>`;}).join('')}
+        </div>
+        <div class="day-total">当日报销合计：<b>${money(rt)}</b></div>
+      </div>`;
+    }).join('');
+    box.querySelectorAll('.dPrice').forEach(el=>el.oninput=()=>{days[+el.dataset.i].price=el.value;});
+    box.querySelectorAll('.dDeliver').forEach(el=>el.oninput=()=>{days[+el.dataset.i].deliver=el.value;});
+    box.querySelectorAll('.dReim').forEach(el=>el.oninput=()=>{ const i=+el.dataset.i,k=el.dataset.k; if(!days[i].reim)days[i].reim={}; days[i].reim[k]=el.value; const r=days[i].reim; const rt=(Number(r.transport)||0)+(Number(r.hotel)||0); el.closest('.day-row').querySelector('.day-total b').textContent=money(rt); });
+  }
+  $('#fStart').onchange=rebuild; $('#fEnd').onchange=rebuild;
+  rebuild();
+  $('#saveSch').onclick=()=>{
+    const clientId=$('#fClient').value;
+    if(!clientId){ toast('请先选择客户'); return; }
+    if(!startD){ toast('请选择日期'); return; }
+    const daysFinal = days.map(d=>({date:d.date,price:Number(d.price)||0,reim:{transport:Number(d.reim&&d.reim.transport)||0,hotel:Number(d.reim&&d.reim.hotel)||0},deliver:(d.deliver||'').trim(),note:(d.note||'').trim()}));
+    const theme=$('#fTheme').value.trim(), content=$('#fContent').value.trim(), location=$('#fLocation').value.trim();
+    if(editing){ editing.clientId=clientId; editing.startDate=startD; editing.endDate=endD; editing.days=daysFinal; editing.theme=theme; editing.content=content; editing.location=location; }
+    else { data.schedules.push({id:uid(),clientId,startDate:startD,endDate:endD,settled:false,createdAt:Date.now(),theme,content,location,days:daysFinal}); }
+    persist(); closeModal(); render(); toast(editing?'已保存修改':'档期已创建');
+  };
+}
+function deleteSchedule(id){
+  const s=data.schedules.find(x=>x.id===id); if(!s)return;
+  const c=clientById(s.clientId);
+  confirmDialog('删除档期', `确认删除「${c?c.name:'未绑定'}」的档期（${s.startDate===s.endDate?s.startDate:(s.startDate+' → '+s.endDate)}）？\n\n该档期全部每日收入与报销将一并清除，操作不可恢复。`, ()=>{
+    data.schedules=data.schedules.filter(x=>x.id!==id); persist(); render(); toast('档期已删除');
+  });
+}
+
+/* ============ clients ============ */
+function renderClients(){
+  const list=$('#cliList');
+  if(!data.clients.length){ list.innerHTML='<div class="empty"><svg viewBox="0 0 24 24" class="svg-ic"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/></svg><div>还没有客户，点右上角「新增客户」</div></div>'; return; }
+  list.innerHTML=data.clients.map(c=>`<div class="cli-item" data-id="${c.id}">
+    <div class="cli-av">${escapeHtml(c.name.slice(0,1))}</div>
+    <div class="cli-name">${escapeHtml(c.name)}</div>
+    <div class="cli-acts">
+      <button class="btn sm" onclick="event.stopPropagation();openClientEdit('${c.id}')">编辑</button>
+      <button class="btn sm danger" onclick="event.stopPropagation();deleteClient('${c.id}')">删除</button>
+    </div>
+  </div>`).join('');
+  // 单击 = 查看详情；长按 = 显示编辑 / 删除
+  list.querySelectorAll('.cli-item').forEach(el=>{
+    const id=el.dataset.id; let timer=null, lp=false;
+    const start=()=>{ lp=false; clearTimeout(timer); timer=setTimeout(()=>{ lp=true; el.classList.add('show-acts'); toast('已显示编辑 / 删除'); },550); };
+    const cancel=()=>{ clearTimeout(timer); };
+    const click=()=>{ if(lp){ lp=false; return; } openClientModal(id); };
+    el.addEventListener('touchstart',start,{passive:true});
+    el.addEventListener('touchend',cancel);
+    el.addEventListener('touchmove',cancel);
+    el.addEventListener('mousedown',start);
+    el.addEventListener('mouseup',cancel);
+    el.addEventListener('mouseleave',cancel);
+    el.addEventListener('click',click);
+  });
+}
+function openClientModal(id){
+  const c=data.clients.find(x=>x.id===id); if(!c) return;
+  const schs=data.schedules.filter(s=>s.id&&s.clientId===id);
+  let income=0,reimT=0,tT=0,hT=0;
+  const rows=schs.map(s=>{ let inc=0,t=0,h=0; s.days.forEach(d=>{inc+=dayIncome(d);const r=d.reim||{};t+=Number(r.transport)||0;h+=Number(r.hotel)||0;}); const tr=t+h; income+=inc; reimT+=tr; tT+=t; hT+=h;
+    const range=s.startDate===s.endDate?s.startDate:(s.startDate+' → '+s.endDate);
+    return {s,inc,tr,t,h,range}; });
+  const net=income-reimT;
+  const m=$('#modal');
+  m.innerHTML=`<h3>客户详情<button class="close" onclick="closeModal()">✕</button></h3>
+    <div class="card" style="margin-bottom:12px;text-align:center;">
+      <div style="font-weight:700;font-size:18px;">${escapeHtml(c.name)}</div>
+    </div>
+    <div class="grid stats-grid" style="margin-bottom:14px;">
+      <div class="stat"><div class="label">需结账（应收）</div><div class="val accent">${money(income)}</div><div class="sub">老板应付拍摄费</div></div>
+      <div class="stat"><div class="label">报销合计</div><div class="val red">${money(reimT)}</div><div class="sub">交通 ${money(tT)} · 住宿 ${money(hT)}</div></div>
+      <div class="stat"><div class="label">关联档期数</div><div class="val">${rows.length}</div><div class="sub">该客户全部档期</div></div>
+    </div>
+    <p class="section-title">报销明细 / 档期</p>
+    <div class="list">${rows.length?rows.map(r=>`<div class="li" style="gap:10px;padding-left:12px;">
+      <div class="body"><div class="l1">${r.s.theme?escapeHtml(r.s.theme):'档期'}</div><div class="l2">${shortRange(r.s.startDate,r.s.endDate)}</div></div>
+      <div class="amt" style="text-align:right;"><div style="color:var(--accent2);font-weight:700;">收 ${money(r.inc)}</div><div class="small" style="color:var(--red);">交通 ${money(r.t)} · 住宿 ${money(r.h)}</div></div></div>`).join(''):'<div class="empty">该客户暂无档期</div>'}
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px;">
+      <button class="btn" onclick="openClientEdit('${c.id}')">编辑资料</button>
+      <button class="btn danger" style="flex:1;" onclick="deleteClient('${c.id}')">删除客户</button>
+    </div>`;
+  $('#overlay').classList.add('show');
+}
+function openClientEdit(id){
+  const editing=id?data.clients.find(c=>c.id===id):null;
+  const m=$('#modal');
+  m.innerHTML=`<h3>${editing?'编辑客户':'新增客户'}<button class="close" onclick="closeModal()">✕</button></h3>
+    <div class="field"><label>客户姓名</label><input type="text" id="cName" value="${editing?escapeAttr(editing.name):''}" placeholder="如：林女士"></div>
+    <div class="field"><label>联系方式</label><input type="tel" id="cPhone" value="${editing?escapeAttr(editing.phone):''}" placeholder="手机号"></div>
+    <div class="field"><label>拍摄需求</label><textarea id="cNeed" placeholder="如：婚纱写真 · 海边长裙 · 黄昏">${editing?escapeHtml(editing.need):''}</textarea></div>
+    <div style="display:flex;gap:10px;"><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn primary" style="flex:1;" id="saveCli">${editing?'保存':'添加'}</button></div>`;
+  $('#overlay').classList.add('show');
+  $('#saveCli').onclick=()=>{
+    const name=$('#cName').value.trim(); if(!name){toast('请填写客户姓名');return;}
+    if(editing){ editing.name=name; editing.phone=$('#cPhone').value.trim(); editing.need=$('#cNeed').value.trim(); }
+    else data.clients.push({id:uid(),name,phone:$('#cPhone').value.trim(),need:$('#cNeed').value.trim()});
+    persist(); closeModal(); render(); toast('已保存');
+  };
+}
+function deleteClient(id){
+  const used=data.schedules.some(s=>s.clientId===id);
+  confirmDialog('删除客户', used? '该客户已绑定档期，删除后相关档期将变为「未绑定客户」。确认删除该客户档案？':'确认删除该客户档案？', ()=>{
+    data.clients=data.clients.filter(c=>c.id!==id); persist(); render(); toast('客户已删除');
+  });
+}
+
+/* ============ (样片展示模块已按需求移除) ============ */
+
+/* ============ stats ============ */
+function renderStats(){
+  const ms=$('#statMonth').value||state.statMonth; state.statMonth=ms;
+  const st=monthStats(ms);
+  $('#statCards').innerHTML=`
+    <div class="stat"><div class="label">月度应收（拍摄费）</div><div class="val accent">${money(st.income)}</div><div class="sub">老板应付拍摄费</div></div>
+    <div class="stat"><div class="label">月度垫付报销</div><div class="val red">${money(st.expense)}</div><div class="sub">交通 + 住宿，待老板还</div></div>
+    <div class="stat"><div class="label">本月需结账</div><div class="val" style="color:var(--amber);">${money(st.income+st.expense)}</div><div class="sub">应收 + 报销，给老板的单</div></div>
+    <div class="stat"><div class="label">当月拍摄档期数</div><div class="val">${st.bookings}</div><div class="sub">含连续多日档期</div></div>`;
+  const box=$('#statDetails');
+  if(!st.details.length){ box.innerHTML='<div class="empty">本月暂无档期数据</div>'; return; }
+  box.innerHTML=st.details.sort((a,b)=>a.date<b.date?-1:1).map(d=>`
+    <div class="li"><div class="av" style="background:var(--card2);color:var(--accent2);font-size:12px;white-space:nowrap;">${d.date.slice(5)}</div>
+      <div class="body"><div class="l1">${d.client}</div><div class="l2">${d.note?escapeHtml(d.note):'—'}</div></div>
+      <div class="amt"><span style="color:var(--accent2);">收 ${money(d.price)}</span><span class="small" style="color:var(--red);">报 ${money(d.reimburse)}</span></div>
+    </div>`).join('');
+}
+$('#statMonth').value=state.statMonth;
+$('#statMonth').onchange=renderStats;
+$('#btnCsv').onclick=()=>{
+  const ms=$('#statMonth').value||state.statMonth; const st=monthStats(ms);
+  let csv='日期,客户,应收价格,报销-交通,报销-住宿,报销合计,备注\n';
+  st.details.forEach(d=>{
+    const sch=data.schedules.find(s=>s.days.some(x=>x.date===d.date)&&clientName(s.clientId)===d.client);
+    let r={transport:0,hotel:0};
+    if(sch){const day=sch.days.find(x=>x.date===d.date); if(day&&day.reim)r=day.reim;}
+    csv+=`${d.date},${d.client},${d.price},${(+r.transport||0)},${(+r.hotel||0)},${d.reimburse},"${d.note||''}"\n`;
+  });
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='对账-'+ms+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),3000);
+  toast('已导出对账 CSV');
+};
+
+/* ============ 导出月拍摄单 Excel（真实 .xlsx，零依赖） ============ */
+function colLetter(n){ let s=''; while(n>0){ const r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26); } return s; }
+function escapeXml(s){ return (s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])); }
+function crc32(buf){ let c=~0; for(let i=0;i<buf.length;i++){ c^=buf[i]; for(let k=0;k<8;k++){ c=(c>>>1)^(0xEDB88320 & -(c&1)); } } return (~c)>>>0; }
+function zipStore(files){
+  const enc=new TextEncoder(); const chunks=[]; const central=[]; let offset=0;
+  for(const [name,str] of files){
+    const data=enc.encode(str); const crc=crc32(data); const nb=enc.encode(name);
+    const localOffset=offset;
+    const lh=new Uint8Array(30+nb.length); const lv=new DataView(lh.buffer);
+    lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0,true); lv.setUint16(8,0,true);
+    lv.setUint16(10,0,true); lv.setUint16(12,0,true); lv.setUint32(14,crc,true); lv.setUint32(18,data.length,true); lv.setUint32(22,data.length,true); lv.setUint16(26,nb.length,true); lv.setUint16(28,0,true);
+    lh.set(nb,30);
+    chunks.push(lh,data);
+    const ch=new Uint8Array(46+nb.length); const cv=new DataView(ch.buffer);
+    cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true); cv.setUint16(8,0,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true);
+    cv.setUint32(16,crc,true); cv.setUint32(20,data.length,true); cv.setUint32(24,data.length,true); cv.setUint16(28,nb.length,true); cv.setUint16(30,0,true); cv.setUint16(32,0,true); cv.setUint16(34,0,true); cv.setUint16(36,0,true); cv.setUint32(38,0,true); cv.setUint32(42,localOffset,true);
+    ch.set(nb,46); central.push(ch);
+    offset+=lh.length+data.length;
+  }
+  const cdSize=central.reduce((a,c)=>a+c.length,0);
+  const end=new Uint8Array(22); const ev=new DataView(end.buffer);
+  ev.setUint32(0,0x06054b50,true); ev.setUint16(4,0,true); ev.setUint16(6,0,true); ev.setUint16(8,files.length,true); ev.setUint16(10,files.length,true); ev.setUint32(12,cdSize,true); ev.setUint32(16,offset,true); ev.setUint16(20,0,true);
+  return new Blob([...chunks,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function buildXlsx(sheetXmlStr){
+  const files=[
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="月拍摄单" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
+    ['xl/worksheets/sheet1.xml',sheetXmlStr]
+  ];
+  return zipStore(files);
+}
+function sheetRowsXml(rows){
+  let maxCol=1, maxRow=rows.length;
+  rows.forEach(r=>{ if(r&&r.length){ r.forEach((c,i)=>{ if(c!=null) maxCol=Math.max(maxCol,i+1); }); } });
+  const dim = maxCol>0&&maxRow>0 ? 'A1:'+colLetter(maxCol)+maxRow : 'A1';
+  let s='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="'+dim+'"/><sheetData>';
+  rows.forEach((row,r)=>{
+    if(!row||!row.length){ s+='<row r="'+(r+1)+'"></row>'; return; }
+    s+='<row r="'+(r+1)+'">';
+    row.forEach((cell,c)=>{
+      if(cell==null) return;
+      const ref=colLetter(c+1);
+      if(cell.t==='n') s+='<c r="'+ref+'"><v>'+cell.v+'</v></c>';
+      else s+='<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+escapeXml(cell.v)+'</t></is></c>';
+    });
+    s+='</row>';
+  });
+  s+='</sheetData></worksheet>';
+  return s;
+}
+function exportBossSheet(ms){
+  const st=monthStats(ms);
+  const rows=[];
+  const ym=ms.replace('-','年')+'月';
+  rows.push([{t:'s',v:'月拍摄单 — '+ym+'（提交老板结算）'}]);
+  rows.push([{t:'s',v:'日期'},{t:'s',v:'客户'},{t:'s',v:'应收(元)'},{t:'s',v:'报销-交通(元)'},{t:'s',v:'报销-住宿(元)'},{t:'s',v:'报销合计(元)'}]);
+  const sorted=st.details.slice().sort((a,b)=>a.date<b.date?-1:1);
+  let sumInc=0,sumT=0,sumH=0,sumReim=0;
+  sorted.forEach(d=>{
+    sumInc+=d.price; sumT+=d.t; sumH+=d.h; sumReim+=d.reimburse;
+    rows.push([{t:'s',v:d.date},{t:'s',v:d.client}, d.price>0?{t:'n',v:d.price}:{t:'s',v:'无'}, {t:'n',v:d.t}, {t:'n',v:d.h}, d.reimburse>0?{t:'n',v:d.reimburse}:{t:'s',v:'无'}]);
+  });
+  rows.push([]);
+  rows.push([{t:'s',v:'月应收（老板应付拍摄费）'},null,{t:'n',v:sumInc}]);
+  rows.push([{t:'s',v:'月报销合计（交通+住宿·垫付待还）'},null,null,{t:'n',v:sumT},{t:'n',v:sumH},{t:'n',v:sumReim}]);
+  rows.push([{t:'s',v:'月合计（应收 + 报销 = 老板共应付）'},null,{t:'n',v:sumInc+sumReim}]);
+  const blob=buildXlsx(sheetRowsXml(rows));
+  const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='月拍摄单-'+ms+'.xlsx'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+  toast('已导出月拍摄单 Excel');
+}
+$('#btnBossXls').onclick=()=>{ const ms=$('#statMonth').value||state.statMonth; exportBossSheet(ms); };
+
+/* ============ backup ============ */
+function exportJSON(){
+  const dump={_app:'ruxuan-workbench',_v:1,exportedAt:new Date().toISOString(),clients:data.clients,schedules:data.schedules};
+  const blob=new Blob([JSON.stringify(dump,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='儒轩工作台-备份-'+todayStr()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),3000);
+  toast('已导出 JSON 备份');
+}
+function importJSON(file){
+  const r=new FileReader();
+  r.onload=()=>{ try{
+    const obj=JSON.parse(r.result);
+    if(!obj||!obj.clients||!obj.schedules){ toast('文件格式不正确'); return; }
+    if(!confirm('导入将合并/覆盖当前数据，建议先导出当前备份。确认导入？')) return;
+    data.clients=obj.clients||[]; data.schedules=obj.schedules||[];
+    persist(); render(); toast('导入完成，共 '+data.schedules.length+' 个档期');
+  }catch(e){ toast('解析失败：'+e.message); } };
+  r.readAsText(file);
+}
+$('#btnExport').onclick=exportJSON;
+$('#fileInput').onchange=e=>{ if(e.target.files[0]) importJSON(e.target.files[0]); e.target.value=''; };
+$('#setExport').onclick=exportJSON;
+$('#setImport').onclick=()=>$('#fileInput').click();
+$('#setClearSeed').onclick=()=>{ confirmDialog('清空示例数据','仅清除预置示例（林女士/陈先生/周小姐示例档期），不影响你自己的数据。确认？',()=>{
+  const seedIds=new Set(['林女士','陈先生','周小姐']);
+  data.schedules=data.schedules.filter(s=>{const c=clientById(s.clientId);return !(c&&seedIds.has(c.name));});
+  data.clients=data.clients.filter(c=>!seedIds.has(c.name));
+  localStorage.removeItem(LS.seeded); persist(); render(); toast('示例数据已清空');
+});};
+$('#setWipe').onclick=()=>{ confirmDialog('清空全部数据','将删除所有客户与档期，且无法恢复！确认？',()=>{
+  data={clients:[],schedules:[]}; persist(); render(); toast('已全部清空');
+});};
+
+/* ============ modal helpers ============ */
+function closeModal(){ $('#overlay').classList.remove('show'); }
+$('#overlay').addEventListener('click',e=>{ if(e.target.id==='overlay') closeModal(); });
+function confirmDialog(title,msg,cb){
+  const m=$('#confirmModal');
+  m.innerHTML=`<h3>${title}</h3><p>${msg.replace(/\n/g,'<br>')}</p>
+    <div style="display:flex;gap:10px;"><button class="btn ghost" id="cCancel">取消</button><button class="btn danger" style="flex:1;" id="cOk">确认</button></div>`;
+  $('#confirmOverlay').classList.add('show');
+  $('#cCancel').onclick=()=>$('#confirmOverlay').classList.remove('show');
+  $('#cOk').onclick=()=>{ $('#confirmOverlay').classList.remove('show'); cb(); };
+}
+function escapeHtml(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function escapeAttr(s){return (s||'').replace(/"/g,'&quot;');}
+function shortRange(start,end){ return start.slice(5) + (start===end?'':' → '+end.slice(5)); }
+
+/* ============ image compress ============ */
+function compressImage(file,cb){
+  const reader=new FileReader();
+  reader.onload=()=>{ const img=new Image(); img.onload=()=>{
+    let {width,height}=img; const max=800; if(width>max||height>max){ if(width>=height){height=Math.round(height*max/width);width=max;}else{width=Math.round(width*max/height);height=max;} }
+    const cv=document.createElement('canvas'); cv.width=width; cv.height=height; cv.getContext('2d').drawImage(img,0,0,width,height);
+    cb(cv.toDataURL('image/jpeg',0.82));
+  }; img.onerror=()=>cb(''); reader.onerror=()=>cb(''); img.src=reader.result; };
+  reader.readAsDataURL(file);
+}
+
+/* ============ settings drawer ============ */
+$('#btnSettings').onclick=()=>{ renderCloudUI(); $('#drawer').classList.add('show'); };
+$('#drawerClose').onclick=()=>$('#drawer').classList.remove('show');
+$('#btnNewSch').onclick=()=>openScheduleModal();
+$('#btnNewCli').onclick=()=>openClientEdit();
+
+function openLoginModal(){
+  const m=$('#modal');
+  m.innerHTML=`<h3>🌐 登录云端同步<button class="close" onclick="closeModal()">✕</button></h3>
+    <div class="field"><label>邮箱（作为账号）</label><input type="email" id="lEmail" placeholder="you@example.com"></div>
+    <div class="field"><label>密码（至少 6 位）</label><input type="password" id="lPwd" placeholder="••••••"></div>
+    <div id="lErr" style="color:var(--red);font-size:12px;min-height:16px;margin:2px 0;"></div>
+    <div style="display:flex;gap:10px;margin-top:4px;">
+      <button class="btn ghost" style="flex:1;" id="lSignup">注册</button>
+      <button class="btn primary" style="flex:1;" id="lLogin">登录并同步</button>
+    </div>
+    <div class="hint" style="margin-top:8px;">首次使用点「注册」创建账号；登录后数据以云端为准，微信/电脑双端自动同步。</div>`;
+  $('#overlay').classList.add('show');
+  $('#lLogin').onclick=async()=>{ const e=$('#lEmail').value.trim(),p=$('#lPwd').value; if(!e||!p){$('#lErr').textContent='请填写邮箱和密码';return;} $('#lErr').textContent='登录中…';
+    try{ await cloudLogin(e,p); await cloudPull(); persist(); renderCloudUI(); closeModal(); toast('已登录并同步'); }
+    catch(err){ $('#lErr').textContent='登录失败：'+(err.message||'').slice(0,60); } };
+  $('#lSignup').onclick=async()=>{ const e=$('#lEmail').value.trim(),p=$('#lPwd').value; if(!e||!p){$('#lErr').textContent='请填写邮箱和密码';return;} if(p.length<6){$('#lErr').textContent='密码至少 6 位';return;} $('#lErr').textContent='注册中…';
+    try{ await cloudSignup(e,p); await cloudPull(); persist(); renderCloudUI(); closeModal(); toast('注册成功，已开启同步'); }
+    catch(err){ $('#lErr').textContent='注册失败：'+(err.message||'').slice(0,60); } };
+}
+function renderCloudUI(){
+  const box=$('#cloudBox'); if(!box) return;
+  const cfg=cloudCfg(), sess=cloudSess();
+  if(!cfg){
+    box.innerHTML=`<div class="k" style="margin-bottom:6px;">🌐 联网同步（Supabase）</div>
+      <div class="field" style="margin:0 0 6px;"><input type="text" id="cfgUrl" placeholder="项目 URL（如 https://xxxx.supabase.co）"></div>
+      <div class="field" style="margin:0 0 8px;"><input type="text" id="cfgKey" placeholder="anon public key"></div>
+      <button class="btn primary sm block" id="cfgConnect">连接云端</button>
+      <div class="hint" style="margin-top:6px;">填入你的 Supabase 项目地址与 anon key，即可微信/电脑双端实时同步。</div>`;
+    $('#cfgConnect').onclick=()=>{ const u=$('#cfgUrl').value.trim(),k=$('#cfgKey').value.trim(); if(!u||!k){toast('请填写完整');return;} save(LSC.cfg,{url:u,anon:k}); renderCloudUI(); toast('已连接，请登录'); };
+  } else if(cfg && !sess){
+    box.innerHTML=`<div class="k" style="margin-bottom:6px;">🌐 已连接云端（未登录）</div>
+      <button class="btn primary sm block" id="cfgLogin">登录以同步</button>
+      <button class="btn ghost sm block" id="cfgRe" style="margin-top:6px;">重新配置</button>`;
+    $('#cfgLogin').onclick=openLoginModal;
+    $('#cfgRe').onclick=()=>{ localStorage.removeItem(LSC.cfg); localStorage.removeItem(LSC.sess); renderCloudUI(); setSync('本地存储模式','var(--accent2)'); toast('已断开云端'); };
+  } else if(cfg && sess){
+    box.innerHTML=`<div class="k" style="margin-bottom:6px;">🌐 已同步：${sess.user.email}</div>
+      <button class="btn sm block" id="cfgSync" style="margin-bottom:6px;">立即同步（上传本地变更）</button>
+      <button class="btn ghost sm block" id="cfgPull">从云端拉取最新</button>
+      <button class="btn danger sm block" id="cfgOut" style="margin-top:6px;">退出登录</button>`;
+    $('#cfgSync').onclick=()=>{ cloudPush().then(ok=>toast(ok?'已同步到云端':'同步未执行')).catch(e=>toast('同步失败：'+(e.message||'').slice(0,40))); };
+    $('#cfgPull').onclick=()=>{ cloudPull().then(()=>{persist();render();toast('已从云端拉取')}).catch(e=>toast('拉取失败：'+(e.message||'').slice(0,40))); };
+    $('#cfgOut').onclick=()=>{ cloudLogout(); renderCloudUI(); setSync('本地存储模式','var(--accent2)'); toast('已退出云端登录'); };
+  }
+}
+
+/* ============ settle band (本月需要结账) ============ */
+function renderSettle(){
+  const el=$('#schSettle'); if(!el) return;
+  const tm=todayStr().slice(0,7); const st=monthStats(tm);
+  const total=st.income+st.expense;
+  el.innerHTML=`<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;"><div><div class="lab">本月需要结账（给老板的拍摄单总额）</div><div class="big">${money(total)}</div></div><div class="sub">应收 ${money(st.income)} + 垫付报销 ${money(st.expense)} · 本月 ${st.bookings} 个档期</div></div>`;
+}
+
+/* ============ master render ============ */
+function render(){
+  $('#navSch').textContent=data.schedules.length; $('#btSch').dataset.cnt=data.schedules.length;
+  renderDashboard(); renderSettle(); renderCalendar(); renderClients(); renderStats();
+}
+
+/* ============ init ============ */
+(async function(){
+  const cfg=cloudCfg(), sess=cloudSess();
+  if(cfg && sess){
+    try{ await supa('/auth/v1/user',{method:'GET'}); await cloudPull(); persist(); setSync('已同步 · 云端','var(--accent2)'); }
+    catch(e){ localStorage.removeItem(LSC.sess); setSync('本地存储模式','var(--accent2)'); seed(); toast('云端会话失效，已切回本地'); }
+  } else { seed(); }
+  render(); renderCloudUI();
+})();
+</script>
+</body>
+</html>
